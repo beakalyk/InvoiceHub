@@ -33,15 +33,11 @@ form.addEventListener('submit', async (event) => {
   showNotice('Signing in…');
   submit.disabled = true;
   try {
-    const data = await request('/api/auth/login', {
+    await request('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({
-        email: document.getElementById('email').value,
-        password: password.value
-      })
+      body: JSON.stringify({ email: document.getElementById('email').value, password: password.value })
     });
-    showNotice(`Signed in as ${data.user.email}. Authentication is active.`);
-    form.reset();
+    window.location.assign('/invoices.html');
   } catch (error) {
     showNotice(error.message === 'Failed to fetch' ? 'Cannot reach the server. Please try again.' : error.message, true);
   } finally {
@@ -53,14 +49,10 @@ document.getElementById('forgot-link').addEventListener('click', (event) => {
   event.preventDefault();
   showNotice('Password reset is not set up yet. Please contact your administrator.');
 });
-document.getElementById('sso-button').addEventListener('click', () => {
-  showNotice('Organization sign-in is not set up yet.');
-});
+document.getElementById('sso-button').addEventListener('click', () => showNotice('Organization sign-in is not set up yet.'));
 document.getElementById('signup-link').addEventListener('click', (event) => {
   event.preventDefault();
   showNotice('Ask your dealership administrator to create your account.');
 });
 
-request('/api/auth/me').then(({ user }) => {
-  showNotice(`You are signed in as ${user.email}.`);
-}).catch(() => {});
+request('/api/auth/me').then(() => window.location.replace('/invoices.html')).catch(() => {});
