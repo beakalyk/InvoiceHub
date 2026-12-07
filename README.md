@@ -1,41 +1,38 @@
-# Motorhouse dealer sign-in and invoice register
+# Motorhouse dealer sign-in, invoice register, and account management
 
-A responsive dealer workspace backed by Express, PostgreSQL user records, and PostgreSQL-backed sessions. Neon PostgreSQL works with its standard connection string. The invoice register is account-scoped and supports creating, viewing, searching, filtering, editing, and deleting invoices.
+Responsive dealer workspace backed by Express and Neon PostgreSQL. Features session-based authentication, an account-scoped invoice register, administrator-only account creation, and email-based password reset.
 
-## Requirements
+## Requirements and setup
 
 - Node.js 20 or newer
-- A Neon project and its pooled or direct PostgreSQL connection string
+- Neon PostgreSQL connection string
+- SMTP credentials for password-reset emails
 
-## Run locally
+1. Run `npm install`.
+2. Copy `.env.example` to `.env`. Set `DATABASE_URL` to the Neon connection string with `sslmode=verify-full`, and set `SESSION_SECRET` to a random secret of at least 32 characters. Never commit or share `.env`.
+3. Set `ADMIN_EMAIL` to the email address that will administer this workspace. Set `APP_BASE_URL` to the app's public origin (HTTPS in production).
+4. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `MAIL_FROM` using your mail provider credentials for password reset. Port 465 uses implicit TLS; other configured ports use STARTTLS through Nodemailer.
+5. Create the initial admin account from a trusted terminal: `npm run create-user -- admin@example.com`. The email must match `ADMIN_EMAIL`; enter a password of at least 12 characters.
+6. Run `npm run dev` and open `http://localhost:3000`.
 
-1. Install dependencies: `npm install`
-2. Copy `.env.example` to `.env` and set `DATABASE_URL` to the connection string from Neon. Keep `?sslmode=require` in the URL. Set `SESSION_SECRET` to a random secret of at least 32 characters (for example: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
-3. Start the server: `npm run dev` (or `npm start`).
-4. Create a dealer account: `npm run create-user -- dealer@example.com`, then enter a password of at least 12 characters when prompted.
-5. Open `http://localhost:3000` and sign in. Successful login opens the invoice register.
+The server creates the users, invoices, password reset token, and PostgreSQL session tables as needed. `db/schema.sql` contains the data tables. For first-time user creation you can use the existing `npm run create-user -- person@example.com` command, then sign in as the configured admin and visit `/users.html` to manage dealer accounts. Admin account creation is not exposed to regular users.
 
-The server creates the `users` and `invoices` tables at startup. The session store creates its own `user_sessions` table. `db/schema.sql` contains the data schema for manual setup. There is deliberately no public registration route; create accounts from a trusted terminal after deployment.
+## Account management and password reset
 
-## Invoice register fields
+- `/users.html` is restricted server-side to the account matching `ADMIN_EMAIL`. The page supports listing accounts and creating a user with an initial password. Share initial passwords securely.
+- `/reset-password.html` accepts reset requests by email when SMTP is configured. The response does not reveal whether an email belongs to an account. Reset tokens are random, stored only as SHA-256 hashes, expire after one hour, are rate-limited, and can be used once. Passwords are bcrypt-hashed and must be 12–128 characters.
+- If SMTP or `APP_BASE_URL` is missing, password reset requests return a setup error; use the trusted CLI/admin route to help the user until email is configured.
 
-Each account's register stores category, description, quantity, optional quote reference, invoice period (`YYYY-MM`), amount, three-letter currency, fiscal year, quarter, invoice number, invoice date, due date, and a settled flag. Invoice numbers must be unique within an account. Quantities and amounts are positive and support up to two decimal places. An invoice's due date cannot precede its invoice date. Currency is stored per invoice; totals are not combined across currencies.
+## Invoice register
+
+Each account's register stores category, description, quantity, optional quote reference, invoice period, amount, currency, fiscal year, quarter, invoice number, invoice date, due date, and settlement flag. Users can create, view, search, filter, edit, and delete their own invoices. Invoice numbers are unique per account; due date cannot precede invoice date. Amounts are not tax-calculated or converted between currencies.
 
 ## API
 
-Authentication:
+Auth: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`.
 
-- `POST /api/auth/login` — JSON `{ "email": "...", "password": "..." }`; establishes a server-side session.
-- `GET /api/auth/me` — current signed-in user's email, or `401`.
-- `POST /api/auth/logout` — destroys the current session.
+Admin (configured administrator session required): `GET /api/admin/status`, `GET /api/admin/users`, `POST /api/admin/users`.
 
-Invoice endpoints (require a signed-in session and only expose that account's records):
+Invoices (signed-in session required): `GET /api/invoices`, `POST /api/invoices`, `PUT /api/invoices/:id`, `DELETE /api/invoices/:id`.
 
-- `GET /api/invoices` — list invoices.
-- `POST /api/invoices` — create an invoice.
-- `PUT /api/invoices/:id` — update an invoice.
-- `DELETE /api/invoices/:id` — delete an invoice.
-
-Passwords are hashed with bcrypt; login attempts are rate-limited; sessions use HTTP-only, `SameSite=Strict` cookies, secure automatically over HTTPS. Set `NODE_ENV=production` in deployment and set `TRUST_PROXY=1` only behind a trusted reverse proxy. Keep `.env` and credentials out of Git.
-
-Password reset and organization SSO remain visual placeholders and are not implemented. Invoice amounts are recorded as entered and are not tax-calculated or converted between currencies.
+Cookies are HTTP-only, SameSite Strict, and secure automatically over HTTPS. In production set `NODE_ENV=production`; set `TRUST_PROXY=1` only behind a trusted reverse proxy.

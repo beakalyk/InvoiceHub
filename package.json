@@ -2,7 +2,7 @@
   "name": "motorhouse-dealer-auth",
   "version": "1.0.0",
   "private": true,
-  "description": "Motorhouse dealer sign-in with Express sessions and Neon PostgreSQL",
+  "description": "Motorhouse dealer sign-in, invoice register, and account management",
   "main": "server.js",
   "engines": { "node": ">=20" },
   "scripts": {
@@ -18,6 +18,7 @@
     "express-rate-limit": "^7.5.0",
     "express-session": "^1.18.1",
     "helmet": "^8.0.0",
+    "nodemailer": "^6.10.0",
     "pg": "^8.13.1"
   }
 }
