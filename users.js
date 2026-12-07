@@ -1,11 +1,11 @@
 const usersBody = document.getElementById('users');
 const createMessage = document.getElementById('create-message');
+const listMessage = document.getElementById('list-message');
 function show(message, error = false) { createMessage.textContent = message; createMessage.classList.toggle('error', error); }
+function showList(message, error = false) { listMessage.textContent = message; listMessage.classList.toggle('error', error); }
 async function api(url, options = {}) {
   const response = await fetch(url, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', ...options.headers } });
   const data = response.status === 204 ? {} : await response.json();
-  if (response.status === 401) { window.location.replace('/'); throw new Error('Please sign in again.'); }
-  if (response.status === 403) { window.location.replace('/invoices.html'); throw new Error('Administrator access required.'); }
   if (!response.ok) throw new Error(data.error || 'Request failed.');
   return data;
 }
@@ -27,4 +27,19 @@ document.getElementById('create-form').addEventListener('submit', async (event) 
   } catch (error) { show(error.message, true); }
   finally { button.disabled = false; }
 });
-(async () => { try { await api('/api/admin/status'); await loadUsers(); } catch (error) { if (!['Please sign in again.', 'Administrator access required.'].includes(error.message)) show(error.message, true); } })();
+(async () => {
+  try {
+    await api('/api/admin/status');
+    await loadUsers();
+  } catch (error) {
+    if (error.message === 'Not signed in.' || error.message === 'Please sign in to continue.') {
+      showList('Your session has expired. Sign in, then return to user management.', true);
+      return;
+    }
+    if (error.message === 'Administrator access required.' || error.message === 'Administrator access is not available.') {
+      showList('This page is for the configured administrator account only. Check ADMIN_EMAIL and sign in with that account.', true);
+      return;
+    }
+    showList(error.message, true);
+  }
+})();
