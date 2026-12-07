@@ -1,38 +1,29 @@
-# Motorhouse dealer sign-in, invoice register, and account management
+# Motorhouse dealer workspace
 
-Responsive dealer workspace backed by Express and Neon PostgreSQL. Features session-based authentication, an account-scoped invoice register, administrator-only account creation, and email-based password reset.
+Express and Neon PostgreSQL app with session authentication, administrator-only account creation, email-based password resets, and an account-scoped invoice register.
 
-## Requirements and setup
+## Setup
 
-- Node.js 20 or newer
-- Neon PostgreSQL connection string
-- SMTP credentials for password-reset emails
+1. Install Node.js 20+ and run `npm install`.
+2. Copy `.env.example` to `.env`; set the Neon `DATABASE_URL` and a random `SESSION_SECRET` of at least 32 characters. Do not commit credentials.
+3. Set `ADMIN_EMAIL` to the initial admin's email, configure SMTP and `APP_BASE_URL` for password-reset mail.
+4. Create the initial account with `npm run create-user -- admin@example.com`, matching `ADMIN_EMAIL`.
+5. Run `npm run dev`, then sign in at `http://localhost:3000`.
 
-1. Run `npm install`.
-2. Copy `.env.example` to `.env`. Set `DATABASE_URL` to the Neon connection string with `sslmode=verify-full`, and set `SESSION_SECRET` to a random secret of at least 32 characters. Never commit or share `.env`.
-3. Set `ADMIN_EMAIL` to the email address that will administer this workspace. Set `APP_BASE_URL` to the app's public origin (HTTPS in production).
-4. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `MAIL_FROM` using your mail provider credentials for password reset. Port 465 uses implicit TLS; other configured ports use STARTTLS through Nodemailer.
-5. Create the initial admin account from a trusted terminal: `npm run create-user -- admin@example.com`. The email must match `ADMIN_EMAIL`; enter a password of at least 12 characters.
-6. Run `npm run dev` and open `http://localhost:3000`.
+The server initializes users, invoices, reset tokens, and session tables. The invoice register uses the supplied database fields: `invoice_number`, `customer_id`, `customer_name`, `invoice_date`, `due_date`, `invoice_period_start`, `invoice_period_end`, `fiscal_year`, integer `quarter`, `status`, `total_amount`, `quote_id`, `notes`, `url`, `created_at`, and `updated_at`. `id` is a serial integer primary key. `user_id` is an additional internal foreign key used to preserve per-account data isolation; existing rows in a supplied schema without ownership remain unassigned and are not exposed to users.
 
-The server creates the users, invoices, password reset token, and PostgreSQL session tables as needed. `db/schema.sql` contains the data tables. For first-time user creation you can use the existing `npm run create-user -- person@example.com` command, then sign in as the configured admin and visit `/users.html` to manage dealer accounts. Admin account creation is not exposed to regular users.
-
-## Account management and password reset
-
-- `/users.html` is restricted server-side to the account matching `ADMIN_EMAIL`. The page supports listing accounts and creating a user with an initial password. Share initial passwords securely.
-- `/reset-password.html` accepts reset requests by email when SMTP is configured. The response does not reveal whether an email belongs to an account. Reset tokens are random, stored only as SHA-256 hashes, expire after one hour, are rate-limited, and can be used once. Passwords are bcrypt-hashed and must be 12–128 characters.
-- If SMTP or `APP_BASE_URL` is missing, password reset requests return a setup error; use the trusted CLI/admin route to help the user until email is configured.
+The previous app invoice design used different columns. On upgrade, the server renames that old table to `invoices_legacy_archive` and creates the requested schema. It does not guess customer IDs/names or silently discard old data; the archived data is retained for a deliberate migration.
 
 ## Invoice register
 
-Each account's register stores category, description, quantity, optional quote reference, invoice period, amount, currency, fiscal year, quarter, invoice number, invoice date, due date, and settlement flag. Users can create, view, search, filter, edit, and delete their own invoices. Invoice numbers are unique per account; due date cannot precede invoice date. Amounts are not tax-calculated or converted between currencies.
+Visit `/invoices.html` after sign-in. Create, search, edit, and delete invoices. Status options are draft, sent, paid/settled, overdue, and cancelled. Fiscal year and quarter are optional. `total_amount` has no currency column in the requested structure, so the app does not infer a currency; note currency in `notes` if needed. Quote ID is an optional integer; URL must be http(s).
 
-## API
+Invoices are isolated by signed-in account. API routes: `GET/POST /api/invoices`, `PUT/DELETE /api/invoices/:id`.
 
-Auth: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`.
+## User accounts and password reset
 
-Admin (configured administrator session required): `GET /api/admin/status`, `GET /api/admin/users`, `POST /api/admin/users`.
+`/users.html` is restricted to the configured admin. Reset page: `/reset-password.html`. SMTP settings are required for reset emails. Tokens are hashed in storage, expire after one hour, are single-use, and reset requests are rate limited.
 
-Invoices (signed-in session required): `GET /api/invoices`, `POST /api/invoices`, `PUT /api/invoices/:id`, `DELETE /api/invoices/:id`.
+Auth routes: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`. Admin routes: `GET /api/admin/status`, `GET /api/admin/users`, `POST /api/admin/users`.
 
-Cookies are HTTP-only, SameSite Strict, and secure automatically over HTTPS. In production set `NODE_ENV=production`; set `TRUST_PROXY=1` only behind a trusted reverse proxy.
+Cookies are HttpOnly and SameSite Strict; set `NODE_ENV=production` in production and use HTTPS. Configure `TRUST_PROXY=1` only behind a trusted reverse proxy.

@@ -6,31 +6,30 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Account-scoped dealer invoice register.
+-- Invoice register follows the requested schema. user_id is an additional internal
+-- ownership column so one dealer account cannot read another account's invoices.
 CREATE TABLE IF NOT EXISTS invoices (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  category VARCHAR(80) NOT NULL,
-  description VARCHAR(1000) NOT NULL,
-  quantity NUMERIC(10,2) NOT NULL CHECK (quantity > 0),
-  quote_ref VARCHAR(100),
-  invoice_period CHAR(7) NOT NULL,
-  amount NUMERIC(14,2) NOT NULL CHECK (amount > 0),
-  currency CHAR(3) NOT NULL,
-  fiscal_year INTEGER NOT NULL,
-  quarter CHAR(2) NOT NULL CHECK (quarter IN ('Q1','Q2','Q3','Q4')),
-  invoice_no VARCHAR(80) NOT NULL,
-  invoice_date DATE NOT NULL,
+  id SERIAL PRIMARY KEY,
+  invoice_number TEXT NOT NULL,
+  customer_id TEXT NOT NULL,
+  customer_name TEXT NOT NULL,
+  invoice_date DATE NOT NULL DEFAULT CURRENT_DATE,
   due_date DATE NOT NULL,
-  settled BOOLEAN NOT NULL DEFAULT FALSE,
+  invoice_period_start DATE NOT NULL DEFAULT CURRENT_DATE,
+  invoice_period_end DATE NOT NULL DEFAULT CURRENT_DATE,
+  fiscal_year INTEGER,
+  quarter INTEGER,
+  status TEXT NOT NULL DEFAULT 'draft',
+  total_amount NUMERIC NOT NULL DEFAULT 0,
+  quote_id INTEGER,
+  notes TEXT,
+  url TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE(user_id, invoice_no),
-  CHECK (due_date >= invoice_date)
+  user_id BIGINT REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS invoices_user_date_idx ON invoices(user_id, invoice_date DESC);
 
--- Single-use password reset tokens are persisted as SHA-256 digests, not raw tokens.
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
   id BIGSERIAL PRIMARY KEY,
   user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -39,4 +38,3 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
   used_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX IF NOT EXISTS password_reset_tokens_user_idx ON password_reset_tokens(user_id);
